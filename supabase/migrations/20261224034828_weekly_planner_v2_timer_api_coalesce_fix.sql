@@ -1,0 +1,3 @@
+-- Compatibility follow-up for the timer API migration.
+-- The initial database rollout required COALESCE to remain an unqualified SQL construct.
+-- The corrected definitions are included in the preceding core migration for clean installs.
