@@ -57,7 +57,7 @@ footer{font-size:11px;color:var(--muted);text-align:center;margin:26px 0}
 <label>作業日<input id="workDate" type="date"></label>
 <label class="fieldwide">メモ（任意）<textarea id="memo" maxlength="1000" placeholder="作業内容の補足など"></textarea></label>
 </div><p class="help">同じ物件・作業内容でも、作業を中断した場合は別の実績として複数回登録できます。</p></div>
-<div class="panel"><h2>2. タイマー</h2><div class="timerbox"><div><div class="timer" id="timerDisplay">00:00:00</div><div class="timerstate" id="timerState">タイマーは停止しています</div></div><div class="actions"><button class="green" id="startTimer">▶ 開始</button><button id="pauseTimer" disabled>Ⅱ 一時停止</button><button class="primary" id="resumeTimer" disabled>▶ 再開</button><button class="danger" id="stopTimer" disabled>■ 停止して保存</button></div></div><p class="help">休憩時は一時停止してください。一時停止中の時間は実績に含まれません。タイマーはDBに保存されるため、ブラウザを閉じても再開できます。未完了タイマーは1件までです。</p><div id="timerStatus" class="status" role="status"></div></div>
+<div class="panel"><h2>2. タイマー</h2><div class="timerbox"><div><div class="timer" id="timerDisplay">00:00:00</div><div class="timerstate" id="timerState">タイマーは停止しています</div></div><div class="actions"><button class="green" id="startTimer">▶ 開始</button><button id="pauseTimer" disabled>Ⅱ 一時停止</button><button class="primary" id="resumeTimer" disabled>▶ 再開</button><button class="danger" id="stopTimer" disabled>■ 停止して保存</button><button class="danger" id="cancelTimer" disabled>× 取消</button></div></div><p class="help">休憩時は一時停止してください。一時停止中の時間は実績に含まれません。タイマーはDBに保存されるため、ブラウザを閉じても再開できます。未完了タイマーは1件までです。</p><div id="timerStatus" class="status" role="status"></div></div>
 <div class="panel"><div class="topline"><h2 style="margin:0">3. 手入力（複数区間対応）</h2><button id="addSegment" class="small">＋ 区間を追加</button></div><div id="segments"></div><div class="actions" style="margin-top:14px"><button class="primary" id="saveManual">手入力の実績を保存</button></div><p class="help">開始・終了日時を入力してください。休憩を挟む場合は区間を分けます。日付をまたぐ場合もそのまま入力できます。</p><div id="manualStatus" class="status" role="status"></div></div>
 </section>
 <section id="tab-list" class="hidden">
@@ -89,7 +89,7 @@ const localInput=iso=>{const d=new Date(iso);const p=new Intl.DateTimeFormat('en
 const toIsoJST=value=>{if(!value)throw new Error('日時を入力してください');return new Date(value+':00+09:00').toISOString()};
 function status(id,msg,error=false){$(id).textContent=msg||'';$(id).classList.toggle('error',!!error)}
 function setTab(name){for(const b of document.querySelectorAll('[data-tab]'))b.setAttribute('aria-selected',String(b.dataset.tab===name));for(const n of ['entry','list','summary'])$('tab-'+n).classList.toggle('hidden',n!==name);if(name==='list')loadLogs();if(name==='summary')loadSummary()}
-function setTimerButtons(){const running=activeTimer?.timer_status==='running',paused=activeTimer?.timer_status==='paused';$('startTimer').disabled=!!activeTimer;$('pauseTimer').disabled=!running;$('resumeTimer').disabled=!paused;$('stopTimer').disabled=!activeTimer;$('timerSummary').textContent=running?'計測中':paused?'一時停止中':'停止中';$('timerState').textContent=running?'計測中：開始済み':paused?'一時停止中：休憩時間は加算されません':'タイマーは停止しています'}
+function setTimerButtons(){const running=activeTimer?.timer_status==='running',paused=activeTimer?.timer_status==='paused';$('startTimer').disabled=!!activeTimer;$('pauseTimer').disabled=!running;$('resumeTimer').disabled=!paused;$('stopTimer').disabled=!activeTimer;$('cancelTimer').disabled=!activeTimer;$('timerSummary').textContent=running?'計測中':paused?'一時停止中':'停止中';$('timerState').textContent=running?'計測中：開始済み':paused?'一時停止中：休憩時間は加算されません':'タイマーは停止しています'}
 function drawTimer(){if(!activeTimer){$('timerDisplay').textContent='00:00:00';setTimerButtons();return}const elapsed=timerBase+(activeTimer.timer_status==='running'?Math.max(0,Math.floor((Date.now()-timerBaseAt)/1000)):0);$('timerDisplay').textContent=clock(elapsed);setTimerButtons()}
 function startTicker(){clearInterval(timerTick);timerTick=setInterval(drawTimer,1000)}
 async function rpc(name,args={}){const {data,error}=await api.rpc(name,args);if(error)throw error;return data}
@@ -118,7 +118,7 @@ client.auth.onAuthStateChange((event,session)=>{currentUser=session?.user||null;
 $('startTimer').onclick=()=>startTimer().catch(e=>status('timerStatus',e.message||String(e),true));
 $('pauseTimer').onclick=()=>transition('pause').catch(e=>status('timerStatus',e.message||String(e),true));
 $('resumeTimer').onclick=()=>transition('resume').catch(e=>status('timerStatus',e.message||String(e),true));
-$('stopTimer').onclick=()=>{if(confirm('タイマーを停止して作業実績を保存しますか？'))transition('stop').catch(e=>status('timerStatus',e.message||String(e),true))};
+$('stopTimer').onclick=()=>{if(confirm('タイマーを停止して作業実績を保存しますか？'))transition('stop').catch(e=>status('timerStatus',e.message||String(e),true))};\n$('cancelTimer').onclick=()=>{if(confirm('このタイマーを取消しますか？取消した時間は通常の実績集計に含まれません。'))transition('cancel').catch(e=>status('timerStatus',e.message||String(e),true))};
 $('addSegment').onclick=()=>addSegment(today()+'T09:00',today()+'T10:00');
 $('saveManual').onclick=()=> (editingLog?saveEdited():saveManual()).catch(e=>status('manualStatus',e.message||String(e),true));
 $('filterLogs').onclick=()=>{listOffset=0;loadLogs()};$('clearFilter').onclick=()=>{$('listFrom').value='';$('listTo').value='';listOffset=0;loadLogs()};
